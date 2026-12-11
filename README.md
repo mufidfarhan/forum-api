@@ -67,6 +67,9 @@ Buat file .env di direktori root dengan contoh konfigurasi berikut:
     ACCESS_TOKEN_KEY=your_access_token_key
     REFRESH_TOKEN_KEY=your_refresh_token_key
     ACCESS_TOKEN_AGE=3600
+
+    # CORS (origin frontend, pisahkan dengan koma jika lebih dari satu)
+    CORS_ORIGIN=http://localhost:5173
     ```
 
 4. Migrasi Database
