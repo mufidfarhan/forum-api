@@ -10,11 +10,18 @@ if (process.env.NODE_ENV === 'test') {
   dotenv.config();
 }
 
+// daftar origin dipisah koma, spasi dan garis miring di akhir diabaikan
+const parseOrigins = (value) => (value || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 const config = {
   app: {
     host: process.env.NODE_ENV !== 'production' ? 'localhost' : '0.0.0.0',
     port: process.env.PORT,
     debug: process.env.NODE_ENV === 'development' ? { request: ['error'] } : {},
+    corsOrigin: parseOrigins(process.env.CORS_ORIGIN),
   },
   database: {
     host: process.env.PGHOST,

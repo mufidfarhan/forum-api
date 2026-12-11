@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: forum-api
+    runtime: node
+    plan: free
+    # branch yang dideploy otomatis setiap ada push
+    branch: main
+    buildCommand: npm install
+    # migrasi dijalankan sebelum server menyala
+    startCommand: npm run migrate up && npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Neon mewajibkan koneksi SSL. Dibaca otomatis oleh pg dan node-pg-migrate
+      - key: PGSSLMODE
+        value: require
+      - key: ACCESS_TOKEN_AGE
+        value: "3600"
+      - key: ACCESS_TOKEN_KEY
+        generateValue: true
+      - key: REFRESH_TOKEN_KEY
+        generateValue: true
+      # nilai berikut diisi manual di dashboard Render (dari halaman Connect di Neon)
+      - key: PGHOST
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      # origin frontend di Vercel, contoh: https://forum-app.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
