@@ -16,6 +16,12 @@ const routes = (handler) => ([
     method: 'GET',
     path: '/threads/{threadId}',
     handler: handler.getThreadByIdHandler,
+    options: {
+      auth: {
+        strategy: 'forumapp_jwt',
+        mode: 'try',
+      },
+    },
   },
 ]);
 
