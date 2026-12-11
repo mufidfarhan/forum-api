@@ -8,13 +8,13 @@ class GetThreadUseCase {
     this._commentRepository = commentRepository;
   }
 
-  async execute(threadId) {
+  async execute(threadId, userId = null) {
     await this._threadRepository.verifyThreadAvailability(threadId);
     const threads = await this._threadRepository.getThreadById(threadId);
 
     const comments = (threads.length >= 1 && threads[0].comment_id)
       ? await Promise.all(threads.map(async (thread) => {
-        return await this._getComment(thread.comment_id);
+        return await this._getComment(thread.comment_id, userId);
       }))
       : [];
 
@@ -28,8 +28,8 @@ class GetThreadUseCase {
     });
   }
 
-  async _getComment(commentId) {
-    const comment = await this._commentRepository.getCommentById(commentId);
+  async _getComment(commentId, userId) {
+    const comment = await this._commentRepository.getCommentById(commentId, userId);
 
     const replies = (comment.length >= 1 && comment[0].reply_id)
       ? comment.map((row) => new ReplyDetails({
@@ -39,6 +39,8 @@ class GetThreadUseCase {
         content: row.reply_deleted
           ? '**balasan telah dihapus**' : row.reply_content,
         likeCount: Number(row.reply_like_count),
+        isLiked: !row.reply_deleted && row.reply_is_liked === true,
+        isOwner: !row.reply_deleted && row.reply_is_owner === true,
       }))
       : [];
 
@@ -50,6 +52,8 @@ class GetThreadUseCase {
       content: comment[0].comment_deleted
         ? '**komentar telah dihapus**' : comment[0].comment_content,
       likeCount: Number(comment[0].comment_like_count),
+      isLiked: !comment[0].comment_deleted && comment[0].comment_is_liked === true,
+      isOwner: !comment[0].comment_deleted && comment[0].comment_is_owner === true,
     });
   }
 }

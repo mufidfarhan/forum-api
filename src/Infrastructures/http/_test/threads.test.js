@@ -222,4 +222,112 @@ describe('/threads endpoint', () => {
       expect(responseJson.message).toEqual('Thread tidak ditemukan');
     });
   });
+  describe('when GET /threads/{threadId} with viewer specific fields', () => {
+    let viewerAccessToken;
+    let threadId;
+    let commentId;
+    let replyId;
+    const likeComment = async (token, targetCommentId) => {
+      const server = await createServer(container);
+      await server.inject({
+        method: 'PUT',
+        url: `/threads/${threadId}/comments/${targetCommentId}/likes`,
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    };
+    const getThread = async (headers) => {
+      const server = await createServer(container);
+      const response = await server.inject({
+        method: 'GET',
+        url: `/threads/${threadId}`,
+        headers,
+      });
+      return { response, responseJson: JSON.parse(response.payload) };
+    };
+    beforeAll(async () => {
+      viewerAccessToken = await RequestTestHelper.addUserAndLogin({ username: 'johndoe' });
+    });
+    beforeEach(async () => {
+      // comment is owned by 'dicoding', reply is owned by 'johndoe'
+      threadId = await RequestTestHelper.addThread({}, accessToken);
+      commentId = await RequestTestHelper.addComment({}, accessToken, threadId);
+      replyId = await RequestTestHelper.addReply({}, viewerAccessToken, threadId, commentId);
+    });
+    it('should response 200 with isLiked and isOwner false when anonymous', async () => {
+      // Arrange
+      await likeComment(accessToken, commentId);
+      await likeComment(viewerAccessToken, replyId);
+      // Action
+      const { response, responseJson } = await getThread();
+      // Assert
+      expect(response.statusCode).toEqual(200);
+      expect(responseJson.status).toEqual('success');
+      const [comment] = responseJson.data.thread.comments;
+      expect(comment).toMatchObject({
+        id: commentId, likeCount: 1, isLiked: false, isOwner: false,
+      });
+      expect(comment.replies).toHaveLength(1);
+      expect(comment.replies[0]).toMatchObject({
+        id: replyId, likeCount: 1, isLiked: false, isOwner: false,
+      });
+    });
+    it('should response 200 with isLiked true only for comments and replies liked by the viewer', async () => {
+      // Arrange
+      await likeComment(viewerAccessToken, commentId);
+      await likeComment(accessToken, replyId);
+      // Action
+      const { response, responseJson } = await getThread({
+        Authorization: `Bearer ${viewerAccessToken}`,
+      });
+      // Assert
+      expect(response.statusCode).toEqual(200);
+      const [comment] = responseJson.data.thread.comments;
+      expect(comment).toMatchObject({ id: commentId, likeCount: 1, isLiked: true });
+      expect(comment.replies[0]).toMatchObject({ id: replyId, likeCount: 1, isLiked: false });
+    });
+    it('should response 200 with isOwner true only for comments and replies owned by the viewer', async () => {
+      // Action
+      const ownerResult = await getThread({ Authorization: `Bearer ${accessToken}` });
+      const viewerResult = await getThread({ Authorization: `Bearer ${viewerAccessToken}` });
+      // Assert
+      const [ownerComment] = ownerResult.responseJson.data.thread.comments;
+      expect(ownerResult.response.statusCode).toEqual(200);
+      expect(ownerComment.isOwner).toEqual(true);
+      expect(ownerComment.replies[0].isOwner).toEqual(false);
+      const [viewerComment] = viewerResult.responseJson.data.thread.comments;
+      expect(viewerResult.response.statusCode).toEqual(200);
+      expect(viewerComment.isOwner).toEqual(false);
+      expect(viewerComment.replies[0].isOwner).toEqual(true);
+    });
+    it('should response 200 as an anonymous viewer when the access token is invalid', async () => {
+      // Arrange
+      await likeComment(accessToken, commentId);
+      // Action
+      const { response, responseJson } = await getThread({
+        Authorization: 'Bearer invalid_token',
+      });
+      // Assert
+      expect(response.statusCode).toEqual(200);
+      expect(responseJson.status).toEqual('success');
+      const [comment] = responseJson.data.thread.comments;
+      expect(comment).toMatchObject({ id: commentId, likeCount: 1, isLiked: false, isOwner: false });
+      expect(comment.replies[0]).toMatchObject({ id: replyId, isLiked: false, isOwner: false });
+    });
+    it('should response 404 when the thread does not exist for an authenticated viewer', async () => {
+      // Arrange
+      const server = await createServer(container);
+      // Action
+      const response = await server.inject({
+        method: 'GET',
+        url: '/threads/thread-not-found',
+        headers: {
+          Authorization: `Bearer ${viewerAccessToken}`,
+        },
+      });
+      // Assert
+      expect(response.statusCode).toEqual(404);
+    });
+  });
 });

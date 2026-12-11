@@ -6,6 +6,7 @@ const pool = require('../../database/postgres/pool');
 const CommentRepositoryPostgres = require('../CommentRepositoryPostgres');
 const UsersTableTestHelper = require('../../../../tests/UsersTableTestHelper');
 const ThreadsTableTestHelper = require('../../../../tests/ThreadsTableTestHelper');
+const CommentLikesTableTestHelper = require('../../../../tests/CommentLikesTableTestHelper');
 const NotFoundError = require('../../../Commons/exceptions/NotFoundError');
 const AuthorizationError = require('../../../Commons/exceptions/AuthorizationError');
 
@@ -112,14 +113,92 @@ describe('CommentRepositoryPostgres', () => {
           comment_username: 'dicoding',
           comment_deleted: false,
           comment_like_count: '0',
+          comment_is_liked: false,
+          comment_is_owner: false,
           reply_id: null,
           reply_content: null,
           reply_username: null,
           reply_date: null,
           reply_deleted: null,
           reply_like_count: '0',
+          reply_is_liked: false,
+          reply_is_owner: false,
         }
       ]);
+    });
+    describe('viewer specific fields', () => {
+      const otherUserId = 'user-456';
+      const strangerId = 'user-789';
+      const commentId = 'comment-123';
+      const replyId = 'reply-123';
+      beforeAll(async () => {
+        await UsersTableTestHelper.addUser({ id: otherUserId, username: 'johndoe' });
+        await UsersTableTestHelper.addUser({ id: strangerId, username: 'stranger' });
+      });
+      beforeEach(async () => {
+        await CommentsTableTestHelper.addComment({
+          id: commentId, userId: userId, threadId: threadId, createdAt: '2025-01-01',
+        });
+        await CommentsTableTestHelper.addComment({
+          id: replyId, userId: otherUserId, threadId: threadId, parentId: commentId, createdAt: '2025-01-02',
+        });
+      });
+      it('should return false for isLiked and isOwner when there is no viewer', async () => {
+        // Arrange
+        await CommentLikesTableTestHelper.addLikeComment({ id: 'like-1', userId: userId, commentId });
+        const commentRepositoryPostgres = new CommentRepositoryPostgres(pool, {});
+        // Action
+        const rows = await commentRepositoryPostgres.getCommentById(commentId);
+        // Assert
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          comment_like_count: '1',
+          comment_is_liked: false,
+          comment_is_owner: false,
+          reply_is_liked: false,
+          reply_is_owner: false,
+        });
+      });
+      it('should return isLiked and isOwner of the viewer for comment and reply', async () => {
+        // Arrange
+        await CommentLikesTableTestHelper.addLikeComment({ id: 'like-1', userId: userId, commentId });
+        await CommentLikesTableTestHelper.addLikeComment({ id: 'like-2', userId: otherUserId, commentId });
+        await CommentLikesTableTestHelper.addLikeComment({ id: 'like-3', userId: otherUserId, commentId: replyId });
+        const commentRepositoryPostgres = new CommentRepositoryPostgres(pool, {});
+        // Action
+        const ownerRows = await commentRepositoryPostgres.getCommentById(commentId, userId);
+        const otherRows = await commentRepositoryPostgres.getCommentById(commentId, otherUserId);
+        // Assert
+        expect(ownerRows).toHaveLength(1);
+        expect(ownerRows[0]).toMatchObject({
+          comment_like_count: '2',
+          comment_is_liked: true,
+          comment_is_owner: true,
+          reply_like_count: '1',
+          reply_is_liked: false,
+          reply_is_owner: false,
+        });
+        expect(otherRows).toHaveLength(1);
+        expect(otherRows[0]).toMatchObject({
+          comment_is_liked: true,
+          comment_is_owner: false,
+          reply_is_liked: true,
+          reply_is_owner: true,
+        });
+      });
+      it('should return false for isLiked and isOwner when the viewer has no relation to the comment', async () => {
+        // Arrange
+        const commentRepositoryPostgres = new CommentRepositoryPostgres(pool, {});
+        // Action
+        const rows = await commentRepositoryPostgres.getCommentById(commentId, strangerId);
+        // Assert
+        expect(rows[0]).toMatchObject({
+          comment_is_liked: false,
+          comment_is_owner: false,
+          reply_is_liked: false,
+          reply_is_owner: false,
+        });
+      });
     });
   });
 

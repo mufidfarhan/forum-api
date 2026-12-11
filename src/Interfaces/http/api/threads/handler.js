@@ -33,7 +33,8 @@ class ThreadsHandler {
 
     const { threadId } = request.params;
 
-    const thread = await getThreadUseCase.execute(threadId);
+    const userId = request.auth.isAuthenticated ? request.auth.credentials.id : null;
+    const thread = await getThreadUseCase.execute(threadId, userId);
 
     const response = h.response({
       status: 'success',

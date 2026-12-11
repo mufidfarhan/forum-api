@@ -36,7 +36,7 @@ class CommentRepositoryPostgres extends CommentRepository {
     await this._pool.query(query);
   }
 
-  async getCommentById(commentId) {
+  async getCommentById(commentId, viewerId = null) {
     const query = {
       text:
         `SELECT
@@ -46,12 +46,16 @@ class CommentRepositoryPostgres extends CommentRepository {
           comments.created_at AS comment_date,
           comments.is_delete AS comment_deleted,
           COUNT(DISTINCT cl.id) AS comment_like_count,
+          COALESCE(BOOL_OR(cl.user_id = $2), false) AS comment_is_liked,
+          COALESCE(comments.owner = $2, false) AS comment_is_owner,
           replies.id AS reply_id,
           replies.content AS reply_content,
           reply_users.username AS reply_username,
           replies.created_at AS reply_date,
           replies.is_delete AS reply_deleted,
-          COUNT(DISTINCT rl.id) AS reply_like_count
+          COUNT(DISTINCT rl.id) AS reply_like_count,
+          COALESCE(BOOL_OR(rl.user_id = $2), false) AS reply_is_liked,
+          COALESCE(replies.owner = $2, false) AS reply_is_owner
         FROM
           comments
 
@@ -84,7 +88,7 @@ class CommentRepositoryPostgres extends CommentRepository {
           comments.created_at ASC,
           replies.created_at ASC
         `,
-      values: [commentId],
+      values: [commentId, viewerId],
     };
 
     const result = await this._pool.query(query);
