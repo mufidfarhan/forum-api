@@ -53,6 +53,32 @@ class ThreadRepositoryPostgres extends ThreadRepository {
     return result.rows;
   }
 
+  async getThreads() {
+    const query = {
+      text:
+        `SELECT
+          threads.id AS thread_id,
+          threads.title AS thread_title,
+          threads.created_at AS thread_date,
+          thread_users.username AS thread_username,
+          COUNT(comments.id) AS thread_comment_count
+        FROM
+          threads
+        LEFT JOIN
+          users AS thread_users ON threads.owner = thread_users.id
+        LEFT JOIN
+          comments AS comments ON threads.id = comments.thread_id AND comments.id LIKE 'comment-%'
+        GROUP BY
+          threads.id, thread_users.username
+        ORDER BY
+          threads.created_at DESC, threads.id DESC
+        LIMIT 50`,
+    };
+
+    const result = await this._pool.query(query);
+    return result.rows;
+  }
+
   async verifyThreadAvailability(threadId) {
     const query = {
       text: 'SELECT * FROM threads WHERE id = $1',

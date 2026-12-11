@@ -1,5 +1,6 @@
 const AddThreadUseCase = require('../../../../Applications/use_case/threads/AddThreadUseCase');
 const GetThreadUseCase = require('../../../../Applications/use_case/threads/GetThreadUseCase');
+const GetThreadsUseCase = require('../../../../Applications/use_case/threads/GetThreadsUseCase');
 
 class ThreadsHandler {
   constructor(container) {
@@ -7,6 +8,7 @@ class ThreadsHandler {
 
     this.postThreadHandler = this.postThreadHandler.bind(this);
     this.getThreadByIdHandler = this.getThreadByIdHandler.bind(this);
+    this.getThreadsHandler = this.getThreadsHandler.bind(this);
   }
 
   async postThreadHandler(request, h) {
@@ -37,6 +39,20 @@ class ThreadsHandler {
       status: 'success',
       data: {
         thread,
+      },
+    });
+    response.code(200);
+    return response;
+  }
+
+  async getThreadsHandler(request, h) {
+    const getThreadsUseCase = this._container.getInstance(GetThreadsUseCase.name);
+    const threads = await getThreadsUseCase.execute();
+
+    const response = h.response({
+      status: 'success',
+      data: {
+        threads,
       },
     });
     response.code(200);

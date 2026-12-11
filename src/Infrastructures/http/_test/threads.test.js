@@ -125,6 +125,62 @@ describe('/threads endpoint', () => {
     });
   });
 
+  describe('when GET /threads', () => {
+    it('should response 200 with an empty list when there are no threads', async () => {
+      // Arrange
+      const server = await createServer(container);
+
+      // Action
+      const response = await server.inject({
+        method: 'GET',
+        url: '/threads',
+      });
+
+      // Assert
+      const responseJson = JSON.parse(response.payload);
+      expect(response.statusCode).toEqual(200);
+      expect(responseJson.status).toEqual('success');
+      expect(responseJson.data.threads).toEqual([]);
+    });
+
+    it('should response 200 and return the threads without authentication', async () => {
+      // Arrange
+      const server = await createServer(container);
+      const olderThreadId = await RequestTestHelper.addThread({ title: 'Older Thread' }, accessToken);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const newerThreadId = await RequestTestHelper.addThread({ title: 'Newer Thread' }, accessToken);
+      const commentId = await RequestTestHelper.addComment({}, accessToken, newerThreadId);
+      await RequestTestHelper.addReply({}, accessToken, newerThreadId, commentId);
+
+      // Action
+      const response = await server.inject({
+        method: 'GET',
+        url: '/threads',
+      });
+
+      // Assert
+      const responseJson = JSON.parse(response.payload);
+      expect(response.statusCode).toEqual(200);
+      expect(responseJson.status).toEqual('success');
+      expect(responseJson.data.threads).toEqual([
+        {
+          id: newerThreadId,
+          title: 'Newer Thread',
+          username: 'dicoding',
+          date: expect.any(String),
+          commentCount: 1,
+        },
+        {
+          id: olderThreadId,
+          title: 'Older Thread',
+          username: 'dicoding',
+          date: expect.any(String),
+          commentCount: 0,
+        },
+      ]);
+    });
+  });
+
   describe('when GET /threads/{threadId}', () => {
     let threadId;
 

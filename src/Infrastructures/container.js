@@ -32,6 +32,7 @@ const LogoutUserUseCase = require('../Applications/use_case/authentications/Logo
 const RefreshAuthenticationUseCase = require('../Applications/use_case/authentications/RefreshAuthenticationUseCase');
 const AddThreadUseCase = require('../Applications/use_case/threads/AddThreadUseCase');
 const GetThreadUseCase = require('../Applications/use_case/threads/GetThreadUseCase');
+const GetThreadsUseCase = require('../Applications/use_case/threads/GetThreadsUseCase');
 const AddCommentUseCase = require('../Applications/use_case/comments/AddCommentUseCase');
 const DeleteCommentUseCase = require('../Applications/use_case/comments/DeleteCommentUseCase');
 const GetCommentUseCase = require('../Applications/use_case/comments/GetCommentUseCase');
@@ -267,6 +268,19 @@ container.register([
         {
           name: 'commentRepository',
           internal: CommentRepository.name,
+        },
+      ],
+    },
+  },
+  {
+    key: GetThreadsUseCase.name,
+    Class: GetThreadsUseCase,
+    parameter: {
+      injectType: 'destructuring',
+      dependencies: [
+        {
+          name: 'threadRepository',
+          internal: ThreadRepository.name,
         },
       ],
     },

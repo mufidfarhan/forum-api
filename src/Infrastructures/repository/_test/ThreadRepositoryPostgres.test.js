@@ -110,6 +110,107 @@ describe('ThreadRepositoryPostgres', () => {
     });
   });
 
+  describe('getThreads function', () => {
+    it('should return empty array when there are no threads', async () => {
+      // Arrange
+      const threadRepositoryPostgres = new ThreadRepositoryPostgres(pool, {});
+
+      // Action
+      const threads = await threadRepositoryPostgres.getThreads();
+
+      // Assert
+      expect(threads).toEqual([]);
+    });
+
+    it('should return threads with owner username, newest first', async () => {
+      // Arrange
+      await ThreadTableTestHelper.addThread({
+        id: 'thread-old',
+        title: 'Old Thread',
+        owner: userId,
+        createdAt: '2025-01-01T00:00:00.000Z',
+      });
+      await ThreadTableTestHelper.addThread({
+        id: 'thread-new',
+        title: 'New Thread',
+        owner: userId,
+        createdAt: '2025-01-02T00:00:00.000Z',
+      });
+      const threadRepositoryPostgres = new ThreadRepositoryPostgres(pool, {});
+
+      // Action
+      const threads = await threadRepositoryPostgres.getThreads();
+
+      // Assert
+      expect(threads).toEqual([
+        {
+          thread_id: 'thread-new',
+          thread_title: 'New Thread',
+          thread_date: '2025-01-02T00:00:00.000Z',
+          thread_username: 'dicoding',
+          thread_comment_count: '0',
+        },
+        {
+          thread_id: 'thread-old',
+          thread_title: 'Old Thread',
+          thread_date: '2025-01-01T00:00:00.000Z',
+          thread_username: 'dicoding',
+          thread_comment_count: '0',
+        },
+      ]);
+    });
+
+    it('should count top-level comments including deleted ones, but not replies', async () => {
+      // Arrange
+      await ThreadTableTestHelper.addThread({ id: 'thread-123', owner: userId });
+      await CommentsTableTestHelper.addComment({
+        id: 'comment-1',
+        userId,
+        threadId: 'thread-123',
+      });
+      await CommentsTableTestHelper.addComment({
+        id: 'comment-2',
+        userId,
+        threadId: 'thread-123',
+        isDelete: true,
+      });
+      await CommentsTableTestHelper.addComment({
+        id: 'reply-1',
+        userId,
+        threadId: 'thread-123',
+        parentId: 'comment-1',
+      });
+      const threadRepositoryPostgres = new ThreadRepositoryPostgres(pool, {});
+
+      // Action
+      const threads = await threadRepositoryPostgres.getThreads();
+
+      // Assert
+      expect(threads).toHaveLength(1);
+      expect(threads[0].thread_comment_count).toEqual('2');
+    });
+
+    it('should return at most 50 threads', async () => {
+      // Arrange
+      for (let i = 0; i < 51; i += 1) {
+        await ThreadTableTestHelper.addThread({
+          id: `thread-${i}`,
+          owner: userId,
+          createdAt: new Date(Date.UTC(2025, 0, 1, 0, 0, i)).toISOString(),
+        });
+      }
+      const threadRepositoryPostgres = new ThreadRepositoryPostgres(pool, {});
+
+      // Action
+      const threads = await threadRepositoryPostgres.getThreads();
+
+      // Assert
+      expect(threads).toHaveLength(50);
+      expect(threads[0].thread_id).toEqual('thread-50');
+      expect(threads[49].thread_id).toEqual('thread-1');
+    });
+  });
+
   describe('verifyThreadAvailability function', () => {
     it('should throw NotFoundError when thread is not found', async () => {
       // Arrange
