@@ -14,6 +14,10 @@ const createServer = async (container) => {
     host: config.app.host,
     port: config.app.port,
     debug: config.app.debug,
+    // CORS aktif hanya jika CORS_ORIGIN diisi. Token dikirim lewat header, bukan cookie.
+    routes: {
+      cors: config.app.corsOrigin.length ? { origin: config.app.corsOrigin, credentials: false } : false,
+    },
   });
 
   // registrasi plugin ekternal
